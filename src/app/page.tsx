@@ -99,136 +99,156 @@ export default function HomePage() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-white px-4 py-12">
-      <section
-        aria-label="التحقق من الدولة"
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.12)] sm:p-8"
-      >
-        {/* Header with Iraq Flag */}
-        <div className="flex flex-col items-center text-center">
-          <IraqFlag className="mb-4 h-11 w-16" />
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            التحقق من الدولة
-          </h1>
+      <div className="flex w-full max-w-md flex-col items-center">
+        {/* Minimal trust badge */}
+        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-medium text-emerald-800">
+          <span className="h-2 w-2 rounded-full bg-emerald-600" />
+          <span>خصوصية أولاً · بدون جمع بيانات</span>
         </div>
 
-        {/* Immediate Result / Status Panel */}
-        <div
-          role="status"
-          aria-live="polite"
-          className="mt-6 rounded-xl border border-slate-200/90 bg-slate-50/70 p-6 text-center"
+        {/* Centered clean white verification card */}
+        <section
+          aria-label="التحقق من الدولة"
+          className="w-full rounded-2xl border border-slate-200 bg-white p-7 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.12)] sm:p-8"
         >
-          {state.kind === "loading" && (
-            <div className="flex flex-col items-center gap-3 py-3">
-              <span
-                aria-hidden="true"
-                className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-600"
-              />
-              <p className="text-sm font-medium text-emerald-700">
-                جاري التحقق...
-              </p>
-            </div>
-          )}
+          {/* Header with Iraq Flag */}
+          <div className="flex flex-col items-center text-center">
+            <IraqFlag className="mb-4 h-11 w-16" />
 
-          {state.kind === "iraq" && (
-            <div className="flex flex-col items-center gap-2.5 py-1">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-200 bg-emerald-100 text-emerald-700">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-5 w-5"
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              التحقق من الدولة
+            </h1>
+            <p className="mt-1.5 text-sm text-slate-500">
+              فحص فوري وبسيط للدولة مع احترام كامل للخصوصية.
+            </p>
+          </div>
+
+          {/* Immediate Result / Status Panel */}
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-7 rounded-xl border border-slate-200/90 bg-slate-50/70 p-6 text-center"
+          >
+            {state.kind === "loading" && (
+              <div className="flex flex-col items-center gap-3 py-3">
+                <span
                   aria-hidden="true"
-                >
-                  <path d="M20 6 9 17l-5-5" />
-                </svg>
+                  className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-600"
+                />
+                <p className="text-sm font-medium text-emerald-700">
+                  جاري التحقق من الدولة...
+                </p>
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <h2 className="text-lg font-bold text-emerald-800">
-                  العراق — تم التحقق
-                </h2>
-                {state.code && (
-                  <span
-                    dir="ltr"
-                    className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-500"
+            )}
+
+            {state.kind === "iraq" && (
+              <div className="flex flex-col items-center gap-2.5 py-1">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-200 bg-emerald-100 text-emerald-700">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-5 w-5"
+                    aria-hidden="true"
                   >
-                    {state.code}
-                  </span>
-                )}
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <h2 className="text-lg font-bold text-emerald-800">
+                    العراق — تم التحقق
+                  </h2>
+                  {state.code && (
+                    <span
+                      dir="ltr"
+                      className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-500"
+                    >
+                      {state.code}
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-slate-600">
+                  يظهر أن اتصالك الحالي صادر من العراق.
+                </p>
               </div>
-              <p className="text-sm text-slate-600">
-                يظهر أن اتصالك الحالي صادر من العراق.
-              </p>
-            </div>
-          )}
+            )}
 
-          {state.kind === "outside" && (
-            <div className="flex flex-col items-center gap-2.5 py-1">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-amber-700">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="12" />
-                  <line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <h2 className="text-lg font-bold text-amber-800">
-                  خارج العراق
-                </h2>
-                {state.code && (
-                  <span
-                    dir="ltr"
-                    className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-500"
+            {state.kind === "outside" && (
+              <div className="flex flex-col items-center gap-2.5 py-1">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-amber-700">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-5 w-5"
+                    aria-hidden="true"
                   >
-                    {state.code}
-                  </span>
-                )}
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                  </svg>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <h2 className="text-lg font-bold text-amber-800">
+                    خارج العراق
+                  </h2>
+                  {state.code && (
+                    <span
+                      dir="ltr"
+                      className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-500"
+                    >
+                      {state.code}
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-slate-600">
+                  لا يظهر أن اتصالك الحالي صادر من العراق.
+                </p>
               </div>
-              <p className="text-sm text-slate-600">
-                لا يظهر أن اتصالك الحالي صادر من العراق.
-              </p>
-            </div>
-          )}
+            )}
 
-          {state.kind === "unavailable" && (
-            <div className="flex flex-col items-center gap-2.5 py-1">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-slate-100 text-slate-600">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="m15 9-6 6" />
-                  <path d="m9 9 6 6" />
-                </svg>
+            {state.kind === "unavailable" && (
+              <div className="flex flex-col items-center gap-2.5 py-1">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-slate-100 text-slate-600">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-5 w-5"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="m15 9-6 6" />
+                    <path d="m9 9 6 6" />
+                  </svg>
+                </div>
+                <h2 className="text-lg font-bold text-slate-800">
+                  تعذّر التحقق
+                </h2>
+                <p className="text-sm text-slate-500">
+                  يرجى المحاولة مرة أخرى لاحقاً.
+                </p>
               </div>
-              <h2 className="text-lg font-bold text-slate-800">
-                تعذّر التحقق
-              </h2>
-              <p className="text-sm text-slate-500">
-                يرجى المحاولة مرة أخرى لاحقاً.
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
+            )}
+          </div>
+        </section>
+
+        {/* Short Privacy Notice */}
+        <footer className="mt-6 max-w-md px-2 text-center">
+          <p className="text-xs leading-relaxed text-slate-500">
+            يتم التحقق من الدولة بشكل مؤقت فقط.
+          </p>
+        </footer>
+      </div>
     </main>
   );
 }
