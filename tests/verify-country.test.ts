@@ -1,0 +1,287 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { POST, GET } from "@/app/api/verify-country/route";
+import { lookupCountryCode } from "@/lib/geolocation";
+import { extractTrustedVisitorIp, isPublicIp } from "@/lib/ip";
+import { resetRateLimiter } from "@/lib/rate-limit";
+
+const TEST_PUBLIC_IP_IRAQ = "37.236.1.10";
+const TEST_PUBLIC_IP_OTHER = "8.8.8.8";
+const ORIGINAL_ENV = { ...process.env };
+
+function createPostRequest(headers: Record<string, string> = {}, body?: string): Request {
+  return new Request("https://example.vercel.app/api/verify-country", {
+    method: "POST",
+    headers,
+    body,
+  });
+}
+
+describe("Privacy-First Country Verification API (/api/verify-country)", () => {
+  beforeEach(() => {
+    resetRateLimiter();
+    process.env = {
+      ...ORIGINAL_ENV,
+      IPGEOLOCATION_API_KEY: "test-secret-api-key",
+      VERCEL: "1",
+    };
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    process.env = { ...ORIGINAL_ENV };
+  });
+
+  it("1. Detects visitor in Iraq and returns minimal verified response", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ip: TEST_PUBLIC_IP_IRAQ,
+          country_code2: "IQ",
+          country_name: "Iraq",
+          city: "Baghdad",
+          isp: "Example ISP",
+          latitude: "33.3152",
+          longitude: "44.3661",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const response = await POST(
+      createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({ country: "IQ", status: "verified" });
+    expect(response.headers.get("Cache-Control")).toBe("no-store, private");
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const calledUrl = String(fetchSpy.mock.calls[0]?.[0]);
+    expect(calledUrl).toContain("fields=country_code2");
+  });
+
+  it("2. Detects visitor outside Iraq and returns OTHER without revealing actual country", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ip: TEST_PUBLIC_IP_OTHER,
+          country_code2: "US",
+          country_name: "United States",
+          city: "Mountain View",
+          state_prov: "California",
+          isp: "Google LLC",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const response = await POST(
+      createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_OTHER })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({ country: "OTHER", status: "verified" });
+    expect(response.headers.get("Cache-Control")).toBe("no-store, private");
+  });
+
+  it("3. Handles upstream API unavailability gracefully", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: "Service temporarily unavailable" }), {
+        status: 503,
+      })
+    );
+
+    const response = await POST(
+      createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(json).toEqual({ country: null, status: "unavailable" });
+    expect(response.headers.get("Cache-Control")).toBe("no-store, private");
+  });
+
+  it("4. Handles invalid or missing API key without leaking details", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: "Provided API key is not valid" }), {
+        status: 401,
+      })
+    );
+
+    const invalidKeyRes = await POST(
+      createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
+    );
+    expect(invalidKeyRes.status).toBe(503);
+    expect(await invalidKeyRes.json()).toEqual({ country: null, status: "unavailable" });
+
+    delete process.env.IPGEOLOCATION_API_KEY;
+    const missingKeyRes = await POST(
+      createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_OTHER })
+    );
+    expect(missingKeyRes.status).toBe(503);
+    expect(await missingKeyRes.json()).toEqual({ country: null, status: "unavailable" });
+  });
+
+  it("5. Enforces request timeout when upstream API stalls", async () => {
+    const slowFetch: typeof fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+
+    const result = await lookupCountryCode(TEST_PUBLIC_IP_IRAQ, {
+      apiKey: "test-key",
+      timeoutMs: 30,
+      fetchImpl: slowFetch,
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("6. Rejects missing visitor IP, untrusted x-forwarded-for, private IPs, and client-supplied IPs", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    // No headers at all
+    const missingRes = await POST(createPostRequest());
+    expect(missingRes.status).toBe(503);
+    expect(await missingRes.json()).toEqual({ country: null, status: "unavailable" });
+
+    // Untrusted x-forwarded-for + client JSON body attempting to inject an IP
+    const spoofedRes = await POST(
+      createPostRequest(
+        { "x-forwarded-for": TEST_PUBLIC_IP_IRAQ, "Content-Type": "application/json" },
+        JSON.stringify({ ip: TEST_PUBLIC_IP_IRAQ })
+      )
+    );
+    expect(spoofedRes.status).toBe(503);
+    expect(await spoofedRes.json()).toEqual({ country: null, status: "unavailable" });
+
+    // Loopback / private IP in platform header
+    const privateRes = await POST(
+      createPostRequest({ "x-vercel-forwarded-for": "127.0.0.1" })
+    );
+    expect(privateRes.status).toBe(503);
+    expect(await privateRes.json()).toEqual({ country: null, status: "unavailable" });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(isPublicIp("10.0.0.1")).toBe(false);
+    expect(isPublicIp("192.168.1.5")).toBe(false);
+    expect(isPublicIp("::1")).toBe(false);
+    expect(extractTrustedVisitorIp(new Headers({ "x-forwarded-for": "8.8.8.8" }))).toBeNull();
+  });
+
+  it("7. Rejects malformed upstream API responses", async () => {
+    // Non-JSON response
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response("<html>Bad Gateway</html>", { status: 200 })
+    );
+    const nonJsonRes = await POST(
+      createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
+    );
+    expect(nonJsonRes.status).toBe(503);
+    expect(await nonJsonRes.json()).toEqual({ country: null, status: "unavailable" });
+
+    // Invalid country_code2 value
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ country_code2: "IRAQ_INVALID" }), { status: 200 })
+    );
+    const invalidCodeRes = await POST(
+      createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_OTHER })
+    );
+    expect(invalidCodeRes.status).toBe(503);
+    expect(await invalidCodeRes.json()).toEqual({ country: null, status: "unavailable" });
+  });
+
+  it("8. Rate limits repeated requests without storing raw IPs", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(JSON.stringify({ country_code2: "IQ" }), { status: 200 })
+    );
+
+    for (let i = 0; i < 10; i++) {
+      const res = await POST(
+        createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
+      );
+      expect(res.status).toBe(200);
+    }
+
+    const blocked = await POST(
+      createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
+    );
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toEqual({ country: null, status: "unavailable" });
+  });
+
+  it("9. Never returns IP addresses, API keys, or detailed location fields to the client", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ip: TEST_PUBLIC_IP_IRAQ,
+          country_code2: "IQ",
+          country_name: "Iraq",
+          city: "Basra",
+          state_prov: "Basra",
+          latitude: "30.5085",
+          longitude: "47.7804",
+          isp: "Private Telecom",
+          organization: "Private Org",
+        }),
+        { status: 200 }
+      )
+    );
+
+    const response = await POST(
+      createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
+    );
+    const rawText = await response.text();
+    const parsed = JSON.parse(rawText) as Record<string, unknown>;
+
+    expect(Object.keys(parsed).sort()).toEqual(["country", "status"]);
+    expect(rawText).not.toContain(TEST_PUBLIC_IP_IRAQ);
+    expect(rawText).not.toContain("Basra");
+    expect(rawText).not.toContain("Telecom");
+    expect(rawText).not.toContain("test-secret-api-key");
+
+    // GET requests are rejected with minimal response
+    const getRes = await GET();
+    expect(getRes.status).toBe(405);
+    expect(await getRes.json()).toEqual({ country: null, status: "unavailable" });
+  });
+
+  it("10. Contains no database, persistent storage, cookies, or tracking in application source", () => {
+    const srcRoot = path.resolve(process.cwd(), "src");
+    const files: string[] = [];
+
+    function walk(dir: string) {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {
+          files.push(full);
+        }
+      }
+    }
+    walk(srcRoot);
+
+    const forbiddenPatterns = [
+      /\blocalStorage\b/,
+      /\bsessionStorage\b/,
+      /\bdocument\.cookie\b/,
+      /\bSet-Cookie\b/i,
+      /\bconsole\.(log|info|debug|warn|error)\b/,
+      /\bNEXT_PUBLIC_IPGEOLOCATION/,
+      /\bprisma\b|\bmongoose\b|\bsqlite\b|\bpg\b/i,
+    ];
+
+    for (const file of files) {
+      const content = fs.readFileSync(file, "utf8");
+      for (const pattern of forbiddenPatterns) {
+        expect(content, `Forbidden pattern ${pattern} found in ${file}`).not.toMatch(pattern);
+      }
+    }
+  });
+});
