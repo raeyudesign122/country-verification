@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 
 const IPGEOLOCATION_ENDPOINT = "https://api.ipgeolocation.io/ipgeo";
-const DEFAULT_TIMEOUT_MS = 5_000;
+const DEFAULT_TIMEOUT_MS = 8_000;
 const ISO_COUNTRY_CODE_REGEX = /^[A-Z]{2}$/;
 
 export type CountryResult = "IQ" | "OTHER";

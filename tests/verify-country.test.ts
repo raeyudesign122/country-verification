@@ -154,7 +154,8 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     expect(missingRes.status).toBe(503);
     expect(await missingRes.json()).toEqual({ country: null, status: "unavailable" });
 
-    // Untrusted x-forwarded-for + client JSON body attempting to inject an IP
+    // Untrusted x-forwarded-for outside Vercel + client JSON body attempting to inject an IP
+    delete process.env.VERCEL;
     const spoofedRes = await POST(
       createPostRequest(
         { "x-forwarded-for": TEST_PUBLIC_IP_IRAQ, "Content-Type": "application/json" },
@@ -163,6 +164,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     );
     expect(spoofedRes.status).toBe(503);
     expect(await spoofedRes.json()).toEqual({ country: null, status: "unavailable" });
+    process.env.VERCEL = "1";
 
     // Loopback / private IP in platform header
     const privateRes = await POST(
@@ -175,6 +177,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     expect(isPublicIp("10.0.0.1")).toBe(false);
     expect(isPublicIp("192.168.1.5")).toBe(false);
     expect(isPublicIp("::1")).toBe(false);
+    delete process.env.VERCEL;
     expect(extractTrustedVisitorIp(new Headers({ "x-forwarded-for": "8.8.8.8" }))).toBeNull();
   });
 

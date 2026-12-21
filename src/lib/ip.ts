@@ -1,6 +1,31 @@
 import { isIP } from "node:net";
 
 /**
+ * Normalizes a raw IP token by removing surrounding IPv6 brackets and optional port numbers.
+ */
+function normalizeIpCandidate(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+
+  // Bracketed IPv6 with optional port: [2001:db8::1]:443
+  if (trimmed.startsWith("[")) {
+    const endBracket = trimmed.indexOf("]");
+    if (endBracket > 1) {
+      return trimmed.slice(1, endBracket);
+    }
+    return "";
+  }
+
+  // IPv4 with optional port: 1.2.3.4:12345 (exactly one colon)
+  const firstColon = trimmed.indexOf(":");
+  if (firstColon !== -1 && firstColon === trimmed.lastIndexOf(":")) {
+    return trimmed.slice(0, firstColon);
+  }
+
+  return trimmed;
+}
+
+/**
  * Checks whether an IPv4 or IPv6 address is a globally routable public address.
  * Rejects loopback, private, link-local, carrier-grade NAT, and unspecified ranges.
  */
@@ -45,27 +70,39 @@ export function isPublicIp(ip: string): boolean {
   return false;
 }
 
-/**
- * Extracts the visitor IP strictly from trusted Vercel platform headers.
- * Never trusts client-controlled forwarded headers (such as raw x-forwarded-for),
- * query parameters, or request bodies.
- */
-export function extractTrustedVisitorIp(headers: Headers): string | null {
-  // Vercel strips any client-supplied x-vercel-forwarded-for and sets it to the true client IP.
-  const vercelForwarded = headers.get("x-vercel-forwarded-for");
-  if (vercelForwarded) {
-    const candidate = vercelForwarded.split(",")[0]?.trim() ?? "";
+function firstPublicIpFromHeader(headerValue: string | null): string | null {
+  if (!headerValue) return null;
+  for (const part of headerValue.split(",")) {
+    const candidate = normalizeIpCandidate(part);
     if (candidate && isPublicIp(candidate)) {
       return candidate;
     }
-    return null;
+  }
+  return null;
+}
+
+/**
+ * Extracts the visitor IP strictly from trusted Vercel platform headers.
+ * Never reads IP addresses from query parameters or request bodies.
+ * Never trusts raw x-forwarded-for outside Vercel's managed edge environment.
+ */
+export function extractTrustedVisitorIp(headers: Headers): string | null {
+  // 1. Primary trusted Vercel edge header (stripped & overwritten by Vercel Edge).
+  const vercelForwarded = firstPublicIpFromHeader(headers.get("x-vercel-forwarded-for"));
+  if (vercelForwarded) {
+    return vercelForwarded;
   }
 
-  // On Vercel deployments, x-real-ip is also overwritten at the edge proxy.
+  // 2. Fallback to Vercel-managed proxy headers only when running on Vercel.
   if (process.env.VERCEL === "1") {
-    const realIp = headers.get("x-real-ip")?.trim() ?? "";
-    if (realIp && isPublicIp(realIp)) {
+    const realIp = firstPublicIpFromHeader(headers.get("x-real-ip"));
+    if (realIp) {
       return realIp;
+    }
+
+    const forwarded = firstPublicIpFromHeader(headers.get("x-forwarded-for"));
+    if (forwarded) {
+      return forwarded;
     }
   }
 

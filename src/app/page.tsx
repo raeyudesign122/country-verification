@@ -68,7 +68,7 @@ export default function HomePage() {
         const response = await fetch("/api/verify-country", {
           method: "POST",
           cache: "no-store",
-          credentials: "omit",
+          credentials: "same-origin",
           headers: {
             Accept: "application/json",
           },
