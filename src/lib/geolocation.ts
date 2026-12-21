@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 const IPGEOLOCATION_ENDPOINT = "https://api.ipgeolocation.io/ipgeo";
 const DEFAULT_TIMEOUT_MS = 8_000;
 const ISO_COUNTRY_CODE_REGEX = /^[A-Z]{2}$/;
+const SAFE_CODE_REGEX = /^[A-Z0-9-]{2,12}$/;
 
 export type CountryResult = "IQ" | "OTHER";
 
@@ -13,24 +14,33 @@ export interface VerificationResponse {
 }
 
 /**
- * Generates a subtle server-side verification tag:
- * - "ID-69" ONLY for clean, verified Iraq connections (not proxy/VPN/spoofed)
- * - "ID-<random 10..99 excluding 69>" for outside Iraq OR silent-trapped suspicious sessions
- * Kept strictly server-side so it is never exposed in client JavaScript.
+ * Generates a subtle server-side verification tag using the server-only
+ * VERIFIED_IRAQ_CODE environment variable (never hardcoded in source or client JS).
+ * - Clean verified Iraq sessions receive the configured VERIFIED_IRAQ_CODE.
+ * - Outside Iraq or flagged sessions receive a random 2-digit ID guaranteed not to match it.
  */
 export function generateResultCode(
   country: CountryResult,
-  isClean = true
+  isClean = true,
+  configuredCode?: string
 ): string {
-  if (country === "IQ" && isClean) {
-    return "ID-69";
+  const rawSecret = (
+    configuredCode ??
+    process.env.VERIFIED_IRAQ_CODE ??
+    ""
+  ).trim();
+  const validSecret = SAFE_CODE_REGEX.test(rawSecret) ? rawSecret : null;
+
+  if (country === "IQ" && isClean && validSecret) {
+    return validSecret;
   }
 
-  let num = randomInt(10, 100);
-  while (num === 69) {
-    num = randomInt(10, 100);
-  }
-  return `ID-${num}`;
+  let candidate: string;
+  do {
+    candidate = `ID-${randomInt(10, 100)}`;
+  } while (validSecret !== null && candidate === validSecret);
+
+  return candidate;
 }
 
 /**

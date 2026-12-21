@@ -53,6 +53,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     process.env = {
       ...ORIGINAL_ENV,
       IPGEOLOCATION_API_KEY: "test-secret-api-key",
+      VERIFIED_IRAQ_CODE: "ID-77",
       VERCEL: "1",
     };
   });
@@ -62,7 +63,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     process.env = { ...ORIGINAL_ENV };
   });
 
-  it("1. Detects clean visitor in Iraq and returns minimal verified response with ID-69", async () => {
+  it("1. Detects clean visitor in Iraq and returns minimal verified response with ID-77", async () => {
     const fetchSpy = mockUpstream({
       geoResponse: new Response(
         JSON.stringify({
@@ -94,7 +95,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(json).toEqual({ country: "IQ", status: "verified", code: "ID-69" });
+    expect(json).toEqual({ country: "IQ", status: "verified", code: "ID-77" });
     expect(response.headers.get("Cache-Control")).toBe("no-store, private");
     expect(response.headers.get("Set-Cookie")).toBeNull();
     const geoCall = fetchSpy.mock.calls.find((c) =>
@@ -103,7 +104,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     expect(String(geoCall?.[0])).toContain("fields=country_code2");
   });
 
-  it("2. Detects visitor outside Iraq and returns OTHER with random non-69 code", async () => {
+  it("2. Detects visitor outside Iraq and returns OTHER with random non-matching code", async () => {
     mockUpstream({
       geoResponse: new Response(
         JSON.stringify({
@@ -127,7 +128,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     expect(json.country).toBe("OTHER");
     expect(json.status).toBe("verified");
     expect(json.code).toMatch(/^ID-\d{2}$/);
-    expect(json.code).not.toBe("ID-69");
+    expect(json.code).not.toBe("ID-77");
     expect(response.headers.get("Cache-Control")).toBe("no-store, private");
   });
 
@@ -334,7 +335,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     }
   });
 
-  it("11. Silent-traps Iraqi Proxy/VPN/Datacenter IPs with a non-69 code", async () => {
+  it("11. Silent-traps Iraqi Proxy/VPN/Datacenter IPs with a non-matching code", async () => {
     mockUpstream({
       geoResponse: new Response(JSON.stringify({ country_code2: "IQ" }), { status: 200 }),
       securityResponse: new Response(
@@ -364,7 +365,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     expect(json.country).toBe("IQ");
     expect(json.status).toBe("verified");
     expect(json.code).toMatch(/^ID-\d{2}$/);
-    expect(json.code).not.toBe("ID-69");
+    expect(json.code).not.toBe("ID-77");
   });
 
   it("12. Silent-traps spoofers from Egypt and Syria using Iraqi IPs via timezone & locale", async () => {
@@ -385,7 +386,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     );
     const egyptJson = await egyptRes.json();
     expect(egyptJson.country).toBe("IQ");
-    expect(egyptJson.code).not.toBe("ID-69");
+    expect(egyptJson.code).not.toBe("ID-77");
 
     // Syria spoofer (Asia/Damascus, UTC+3, ar-SY)
     const syriaRes = await POST(
@@ -399,7 +400,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     );
     const syriaJson = await syriaRes.json();
     expect(syriaJson.country).toBe("IQ");
-    expect(syriaJson.code).not.toBe("ID-69");
+    expect(syriaJson.code).not.toBe("ID-77");
   });
 
   it("13. Does not false-positive real Iraqi users with Gulf UTC+3 Windows timezone or ipapi.is downtime", async () => {
@@ -420,6 +421,6 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(json).toEqual({ country: "IQ", status: "verified", code: "ID-69" });
+    expect(json).toEqual({ country: "IQ", status: "verified", code: "ID-77" });
   });
 });

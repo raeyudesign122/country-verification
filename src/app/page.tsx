@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type VerificationState =
@@ -8,7 +9,7 @@ type VerificationState =
   | { kind: "outside"; code: string }
   | { kind: "unavailable" };
 
-const CODE_PATTERN = /^ID-\d{2}$/;
+const CODE_PATTERN = /^[A-Z0-9-]{2,12}$/;
 
 function parseVerificationPayload(payload: unknown): VerificationState {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
@@ -254,11 +255,28 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Short Privacy Notice */}
+        {/* Short Privacy Notice & Transparency Links */}
         <footer className="mt-6 max-w-md px-2 text-center">
           <p className="text-xs leading-relaxed text-slate-500">
             يتم التحقق من الدولة بشكل مؤقت فقط.
           </p>
+          <div className="mt-2.5 flex items-center justify-center gap-3 text-[11px] text-slate-400">
+            <Link
+              href="/privacy"
+              className="transition hover:text-slate-700 hover:underline underline-offset-4"
+            >
+              سياسة الخصوصية
+            </Link>
+            <span aria-hidden="true">·</span>
+            <a
+              href="https://github.com/raeyudesign122/country-verification"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition hover:text-slate-700 hover:underline underline-offset-4"
+            >
+              الكود المفتوح
+            </a>
+          </div>
         </footer>
       </div>
     </main>
