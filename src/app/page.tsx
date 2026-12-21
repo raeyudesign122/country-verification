@@ -255,27 +255,18 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Short Privacy Notice & Transparency Links */}
+        {/* Short Privacy Notice */}
         <footer className="mt-6 max-w-md px-2 text-center">
           <p className="text-xs leading-relaxed text-slate-500">
             يتم التحقق من الدولة بشكل مؤقت فقط.
           </p>
-          <div className="mt-2.5 flex items-center justify-center gap-3 text-[11px] text-slate-400">
+          <div className="mt-2.5 flex items-center justify-center text-[11px] text-slate-400">
             <Link
               href="/privacy"
               className="transition hover:text-slate-700 hover:underline underline-offset-4"
             >
               سياسة الخصوصية
             </Link>
-            <span aria-hidden="true">·</span>
-            <a
-              href="https://github.com/raeyudesign122/country-verification"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition hover:text-slate-700 hover:underline underline-offset-4"
-            >
-              الكود المفتوح
-            </a>
           </div>
         </footer>
       </div>

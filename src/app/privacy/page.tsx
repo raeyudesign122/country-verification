@@ -29,9 +29,9 @@ export default function PrivacyPage() {
               1. ما الذي يفعله هذا الموقع؟
             </h2>
             <p>
-              هذه أداة بسيطة ومفتوحة المصدر تتحقق فقط مما إذا كان اتصال الإنترنت
-              الحالي يظهر كأنه صادر من العراق أو من خارج العراق، وتعرض النتيجة
-              فوراً دون عرض عنوان IP أو المدينة أو أي تفاصيل شخصية.
+              هذه أداة بسيطة تتحقق فقط مما إذا كان اتصال الإنترنت الحالي يظهر
+              كأنه صادر من العراق أو من خارج العراق، وتعرض النتيجة فوراً دون عرض
+              عنوان IP أو المدينة أو أي تفاصيل شخصية.
             </p>
           </section>
 
@@ -72,22 +72,6 @@ export default function PrivacyPage() {
               تقنية بشكل مستقل وفق سياساتهم. كما أن الفحص يقدّر الدولة المرتبطة
               بالاتصال الحالي فقط ولا يُعدّ إثباتاً للجنسية أو الهوية.
             </p>
-          </section>
-
-          <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <p className="text-xs text-slate-600">
-              يمكن لأي مختص أمني مراجعة الكود المصدري الكامل للموقع للتحقق من
-              عمله:
-            </p>
-            <a
-              href="https://github.com/raeyudesign122/country-verification"
-              target="_blank"
-              rel="noopener noreferrer"
-              dir="ltr"
-              className="mt-1.5 inline-block font-mono text-xs font-medium text-emerald-700 underline underline-offset-4 hover:text-emerald-800"
-            >
-              github.com/raeyudesign122/country-verification
-            </a>
           </section>
         </div>
       </article>
