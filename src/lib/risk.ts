@@ -46,6 +46,7 @@ const MILD_GULF_UTC3_ZONES = new Set([
 ]);
 
 // Explicit non-Iraq regional locales commonly present on devices from neighboring countries.
+// Note: ar-sa / ar-ae are excluded because Windows/Android in Iraq frequently default Arabic to ar-SA.
 const NON_IRAQ_REGIONAL_LOCALES = new Set([
   "ar-eg",
   "ar-sy",
@@ -58,12 +59,6 @@ const NON_IRAQ_REGIONAL_LOCALES = new Set([
   "ar-sd",
   "ar-ye",
   "ar-ps",
-  "ar-om",
-  "ar-ae",
-  "ar-sa",
-  "ar-kw",
-  "ar-qa",
-  "ar-bh",
   "tr-tr",
   "fa-ir",
 ]);
@@ -214,7 +209,8 @@ export function isSuspiciousIraqSession(
     }
   }
 
-  // 3. Explicit non-Iraq regional locale (e.g. ar-EG, ar-SY, ar-JO, ar-MA, tr-TR)
+  // 3. Explicit non-Iraq regional locale (secondary signal so Iraqi Windows/Android
+  // devices with default Arabic packs are never false-positived alone)
   if (hints.langs && hints.langs.length > 0) {
     const hasIraqLocale = hints.langs.some(
       (l) => l === "ar-iq" || l === "ckb-iq" || l === "ku-iq"
@@ -224,7 +220,7 @@ export function isSuspiciousIraqSession(
         NON_IRAQ_REGIONAL_LOCALES.has(l)
       );
       if (hasNonIraqRegional) {
-        score += 45;
+        score += 20;
       }
     }
   }
