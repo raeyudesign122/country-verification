@@ -6,6 +6,11 @@ import {
   lookupCountryCode,
   type VerificationResponse,
 } from "@/lib/geolocation";
+import {
+  checkIpSecurity,
+  isSuspiciousIraqSession,
+  parseClientHints,
+} from "@/lib/risk";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -23,7 +28,7 @@ function jsonResponse(body: VerificationResponse, status: number): NextResponse 
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  // Strictly obtain visitor IP from trusted platform headers; ignore any client payload.
+  // Strictly obtain visitor IP from trusted platform headers; ignore any client IP fields.
   const visitorIp = extractTrustedVisitorIp(request.headers);
   if (!visitorIp) {
     return jsonResponse({ country: null, status: "unavailable" }, 503);
@@ -35,16 +40,27 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonResponse({ country: null, status: "unavailable" }, 429);
   }
 
-  const result = await lookupCountryCode(visitorIp);
-  if (result === null) {
+  // Run country lookup, IP security check, and ephemeral hint parsing in parallel.
+  const [country, ipSecurity, clientHints] = await Promise.all([
+    lookupCountryCode(visitorIp),
+    checkIpSecurity(visitorIp),
+    parseClientHints(request),
+  ]);
+
+  if (country === null) {
     return jsonResponse({ country: null, status: "unavailable" }, 503);
   }
 
+  // Silent trap: if IP geolocates to Iraq but fails proxy/VPN/timezone/locale checks,
+  // still show "IQ" so the spoofer stops probing, but issue a random non-69 ID.
+  const isClean =
+    country === "IQ" ? !isSuspiciousIraqSession(ipSecurity, clientHints) : false;
+
   return jsonResponse(
     {
-      country: result,
+      country,
       status: "verified",
-      code: generateResultCode(result),
+      code: generateResultCode(country, isClean),
     },
     200
   );

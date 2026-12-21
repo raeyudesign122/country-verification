@@ -65,13 +65,25 @@ export default function HomePage() {
 
     async function runVerification() {
       try {
+        const tz =
+          typeof Intl !== "undefined"
+            ? Intl.DateTimeFormat().resolvedOptions().timeZone
+            : undefined;
+        const tzOffset = new Date().getTimezoneOffset();
+        const langs =
+          typeof navigator !== "undefined" && Array.isArray(navigator.languages)
+            ? Array.from(navigator.languages).slice(0, 6)
+            : [];
+
         const response = await fetch("/api/verify-country", {
           method: "POST",
           cache: "no-store",
           credentials: "same-origin",
           headers: {
             Accept: "application/json",
+            "Content-Type": "application/json",
           },
+          body: JSON.stringify({ tz, tzOffset, langs }),
           signal: controller.signal,
         });
 

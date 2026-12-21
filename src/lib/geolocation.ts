@@ -14,12 +14,15 @@ export interface VerificationResponse {
 
 /**
  * Generates a subtle server-side verification tag:
- * - "ID-69" for Iraq
- * - "ID-<random 10..99 excluding 69>" for every other country
+ * - "ID-69" ONLY for clean, verified Iraq connections (not proxy/VPN/spoofed)
+ * - "ID-<random 10..99 excluding 69>" for outside Iraq OR silent-trapped suspicious sessions
  * Kept strictly server-side so it is never exposed in client JavaScript.
  */
-export function generateResultCode(country: CountryResult): string {
-  if (country === "IQ") {
+export function generateResultCode(
+  country: CountryResult,
+  isClean = true
+): string {
+  if (country === "IQ" && isClean) {
     return "ID-69";
   }
 

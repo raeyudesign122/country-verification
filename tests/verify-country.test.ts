@@ -18,6 +18,35 @@ function createPostRequest(headers: Record<string, string> = {}, body?: string):
   });
 }
 
+function mockUpstream(options: {
+  geoResponse: Response | (() => Response);
+  securityResponse?: Response | (() => Response);
+}) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes("api.ipapi.is")) {
+      if (options.securityResponse) {
+        return typeof options.securityResponse === "function"
+          ? options.securityResponse()
+          : options.securityResponse.clone();
+      }
+      return new Response(
+        JSON.stringify({
+          is_vpn: false,
+          is_proxy: false,
+          is_tor: false,
+          is_datacenter: false,
+          is_abuser: false,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    return typeof options.geoResponse === "function"
+      ? options.geoResponse()
+      : options.geoResponse.clone();
+  });
+}
+
 describe("Privacy-First Country Verification API (/api/verify-country)", () => {
   beforeEach(() => {
     resetRateLimiter();
@@ -33,9 +62,9 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     process.env = { ...ORIGINAL_ENV };
   });
 
-  it("1. Detects visitor in Iraq and returns minimal verified response", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
+  it("1. Detects clean visitor in Iraq and returns minimal verified response with ID-69", async () => {
+    const fetchSpy = mockUpstream({
+      geoResponse: new Response(
         JSON.stringify({
           ip: TEST_PUBLIC_IP_IRAQ,
           country_code2: "IQ",
@@ -46,11 +75,21 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
           longitude: "44.3661",
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
-      )
-    );
+      ),
+    });
 
     const response = await POST(
-      createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
+      createPostRequest(
+        {
+          "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ,
+          "Content-Type": "application/json",
+        },
+        JSON.stringify({
+          tz: "Asia/Baghdad",
+          tzOffset: -180,
+          langs: ["ar-IQ", "en-US"],
+        })
+      )
     );
     const json = await response.json();
 
@@ -58,14 +97,15 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     expect(json).toEqual({ country: "IQ", status: "verified", code: "ID-69" });
     expect(response.headers.get("Cache-Control")).toBe("no-store, private");
     expect(response.headers.get("Set-Cookie")).toBeNull();
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const calledUrl = String(fetchSpy.mock.calls[0]?.[0]);
-    expect(calledUrl).toContain("fields=country_code2");
+    const geoCall = fetchSpy.mock.calls.find((c) =>
+      String(c[0]).includes("api.ipgeolocation.io")
+    );
+    expect(String(geoCall?.[0])).toContain("fields=country_code2");
   });
 
-  it("2. Detects visitor outside Iraq and returns OTHER without revealing actual country", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
+  it("2. Detects visitor outside Iraq and returns OTHER with random non-69 code", async () => {
+    mockUpstream({
+      geoResponse: new Response(
         JSON.stringify({
           ip: TEST_PUBLIC_IP_OTHER,
           country_code2: "US",
@@ -75,8 +115,8 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
           isp: "Google LLC",
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
-      )
-    );
+      ),
+    });
 
     const response = await POST(
       createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_OTHER })
@@ -92,11 +132,12 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
   });
 
   it("3. Handles upstream API unavailability gracefully", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify({ message: "Service temporarily unavailable" }), {
-        status: 503,
-      })
-    );
+    mockUpstream({
+      geoResponse: new Response(
+        JSON.stringify({ message: "Service temporarily unavailable" }),
+        { status: 503 }
+      ),
+    });
 
     const response = await POST(
       createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
@@ -109,11 +150,12 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
   });
 
   it("4. Handles invalid or missing API key without leaking details", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify({ message: "Provided API key is not valid" }), {
-        status: 401,
-      })
-    );
+    mockUpstream({
+      geoResponse: new Response(
+        JSON.stringify({ message: "Provided API key is not valid" }),
+        { status: 401 }
+      ),
+    });
 
     const invalidKeyRes = await POST(
       createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
@@ -146,7 +188,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     expect(result).toBeNull();
   });
 
-  it("6. Rejects missing visitor IP, untrusted x-forwarded-for, private IPs, and client-supplied IPs", async () => {
+  it("6. Rejects missing visitor IP, untrusted x-forwarded-for outside Vercel, private IPs, and client-supplied IPs", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
     // No headers at all
@@ -182,20 +224,21 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
   });
 
   it("7. Rejects malformed upstream API responses", async () => {
-    // Non-JSON response
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response("<html>Bad Gateway</html>", { status: 200 })
-    );
+    mockUpstream({
+      geoResponse: new Response("<html>Bad Gateway</html>", { status: 200 }),
+    });
     const nonJsonRes = await POST(
       createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
     );
     expect(nonJsonRes.status).toBe(503);
     expect(await nonJsonRes.json()).toEqual({ country: null, status: "unavailable" });
 
-    // Invalid country_code2 value
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify({ country_code2: "IRAQ_INVALID" }), { status: 200 })
-    );
+    vi.restoreAllMocks();
+    mockUpstream({
+      geoResponse: new Response(JSON.stringify({ country_code2: "IRAQ_INVALID" }), {
+        status: 200,
+      }),
+    });
     const invalidCodeRes = await POST(
       createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_OTHER })
     );
@@ -204,9 +247,10 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
   });
 
   it("8. Rate limits repeated requests without storing raw IPs", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
-      new Response(JSON.stringify({ country_code2: "IQ" }), { status: 200 })
-    );
+    mockUpstream({
+      geoResponse: () =>
+        new Response(JSON.stringify({ country_code2: "IQ" }), { status: 200 }),
+    });
 
     for (let i = 0; i < 10; i++) {
       const res = await POST(
@@ -223,8 +267,8 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
   });
 
   it("9. Never returns IP addresses, API keys, or detailed location fields to the client", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
+    mockUpstream({
+      geoResponse: new Response(
         JSON.stringify({
           ip: TEST_PUBLIC_IP_IRAQ,
           country_code2: "IQ",
@@ -236,9 +280,9 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
           isp: "Private Telecom",
           organization: "Private Org",
         }),
-        { status: 200 }
-      )
-    );
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ),
+    });
 
     const response = await POST(
       createPostRequest({ "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ })
@@ -252,7 +296,6 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     expect(rawText).not.toContain("Telecom");
     expect(rawText).not.toContain("test-secret-api-key");
 
-    // GET requests are rejected with minimal response
     const getRes = await GET();
     expect(getRes.status).toBe(405);
     expect(await getRes.json()).toEqual({ country: null, status: "unavailable" });
@@ -289,5 +332,94 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
         expect(content, `Forbidden pattern ${pattern} found in ${file}`).not.toMatch(pattern);
       }
     }
+  });
+
+  it("11. Silent-traps Iraqi Proxy/VPN/Datacenter IPs with a non-69 code", async () => {
+    mockUpstream({
+      geoResponse: new Response(JSON.stringify({ country_code2: "IQ" }), { status: 200 }),
+      securityResponse: new Response(
+        JSON.stringify({
+          is_vpn: false,
+          is_proxy: true,
+          is_tor: false,
+          is_datacenter: true,
+          is_abuser: false,
+        }),
+        { status: 200 }
+      ),
+    });
+
+    const response = await POST(
+      createPostRequest(
+        {
+          "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ,
+          "Content-Type": "application/json",
+        },
+        JSON.stringify({ tz: "Asia/Baghdad", tzOffset: -180, langs: ["ar-IQ"] })
+      )
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.country).toBe("IQ");
+    expect(json.status).toBe("verified");
+    expect(json.code).toMatch(/^ID-\d{2}$/);
+    expect(json.code).not.toBe("ID-69");
+  });
+
+  it("12. Silent-traps spoofers from Egypt and Syria using Iraqi IPs via timezone & locale", async () => {
+    mockUpstream({
+      geoResponse: () =>
+        new Response(JSON.stringify({ country_code2: "IQ" }), { status: 200 }),
+    });
+
+    // Egypt spoofer (Africa/Cairo, UTC+2 winter, ar-EG)
+    const egyptRes = await POST(
+      createPostRequest(
+        {
+          "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ,
+          "Content-Type": "application/json",
+        },
+        JSON.stringify({ tz: "Africa/Cairo", tzOffset: -120, langs: ["ar-EG", "en-US"] })
+      )
+    );
+    const egyptJson = await egyptRes.json();
+    expect(egyptJson.country).toBe("IQ");
+    expect(egyptJson.code).not.toBe("ID-69");
+
+    // Syria spoofer (Asia/Damascus, UTC+3, ar-SY)
+    const syriaRes = await POST(
+      createPostRequest(
+        {
+          "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ,
+          "Content-Type": "application/json",
+        },
+        JSON.stringify({ tz: "Asia/Damascus", tzOffset: -180, langs: ["ar-SY"] })
+      )
+    );
+    const syriaJson = await syriaRes.json();
+    expect(syriaJson.country).toBe("IQ");
+    expect(syriaJson.code).not.toBe("ID-69");
+  });
+
+  it("13. Does not false-positive real Iraqi users with Gulf UTC+3 Windows timezone or ipapi.is downtime", async () => {
+    mockUpstream({
+      geoResponse: new Response(JSON.stringify({ country_code2: "IQ" }), { status: 200 }),
+      securityResponse: new Response("Rate limited", { status: 429 }),
+    });
+
+    const response = await POST(
+      createPostRequest(
+        {
+          "x-vercel-forwarded-for": TEST_PUBLIC_IP_IRAQ,
+          "Content-Type": "application/json",
+        },
+        JSON.stringify({ tz: "Asia/Riyadh", tzOffset: -180, langs: ["en-US", "ar"] })
+      )
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({ country: "IQ", status: "verified", code: "ID-69" });
   });
 });
