@@ -25,6 +25,32 @@ function parseVerificationPayload(payload: unknown): VerificationState {
   return { kind: "unavailable" };
 }
 
+function IraqFlag({ className = "h-10 w-15" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 900 600"
+      role="img"
+      aria-label="علم العراق"
+      className={`${className} overflow-hidden rounded-md border border-slate-200 shadow-xs`}
+    >
+      <rect width="900" height="200" y="0" fill="#CE1126" />
+      <rect width="900" height="200" y="200" fill="#FFFFFF" />
+      <rect width="900" height="200" y="400" fill="#000000" />
+      <text
+        x="450"
+        y="328"
+        textAnchor="middle"
+        fill="#007A3D"
+        fontSize="118"
+        fontWeight="700"
+        fontFamily="Tahoma, 'Segoe UI', Arial, sans-serif"
+      >
+        الله أكبر
+      </text>
+    </svg>
+  );
+}
+
 export default function HomePage() {
   const [state, setState] = useState<VerificationState>({ kind: "idle" });
 
@@ -57,62 +83,42 @@ export default function HomePage() {
   const isLoading = state.kind === "loading";
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-12">
-      {/* Subtle dark-navy atmospheric backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(16,185,129,0.09),transparent_55%),radial-gradient(circle_at_85%_90%,rgba(30,64,175,0.12),transparent_50%)]"
-      />
-
-      <div className="relative z-10 flex w-full max-w-md flex-col items-center">
-        {/* Top security badge */}
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/5 px-3.5 py-1.5 text-xs font-medium tracking-wide text-emerald-300">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          <span>No Storage · Country-Level Only</span>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-white px-4 py-12">
+      <div className="flex w-full max-w-md flex-col items-center">
+        {/* Minimal trust badge */}
+        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-medium text-emerald-800">
+          <span className="h-2 w-2 rounded-full bg-emerald-600" />
+          <span>خصوصية أولاً · بدون جمع بيانات</span>
         </div>
 
-        {/* Centered verification card */}
+        {/* Centered clean white verification card */}
         <section
-          aria-label="Country Verification"
-          className="w-full rounded-2xl border border-slate-800/90 bg-[#0b1324]/90 p-7 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.75)] backdrop-blur sm:p-8"
+          aria-label="التحقق من الدولة"
+          className="w-full rounded-2xl border border-slate-200 bg-white p-7 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.12)] sm:p-8"
         >
-          {/* Header */}
+          {/* Header with Iraq Flag */}
           <div className="flex flex-col items-center text-center">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-6 w-6"
-                aria-hidden="true"
-              >
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-            </div>
+            <IraqFlag className="mb-4 h-11 w-16" />
 
-            <h1 className="text-2xl font-semibold tracking-tight text-white">
-              Country Verification
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              التحقق من الدولة
             </h1>
-            <p className="mt-1.5 text-sm text-slate-400">
-              Privacy-first country detection.
+            <p className="mt-1.5 text-sm text-slate-500">
+              فحص بسيط وسريع للدولة مع احترام كامل للخصوصية.
             </p>
           </div>
 
-          {/* Status Panel */}
+          {/* Result / Status Panel */}
           <div
             role="status"
             aria-live="polite"
-            className="mt-7 rounded-xl border border-slate-800/80 bg-[#070d1a]/80 p-5 text-center transition-colors"
+            className="mt-7 rounded-xl border border-slate-200/90 bg-slate-50/70 p-5 text-center"
           >
             {state.kind === "idle" && (
               <div className="flex flex-col items-center gap-2 py-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-500" />
-                <p className="text-sm font-medium text-slate-300">
-                  Ready to verify.
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
+                <p className="text-sm font-medium text-slate-600">
+                  جاهز للتحقق.
                 </p>
               </div>
             )}
@@ -121,22 +127,22 @@ export default function HomePage() {
               <div className="flex flex-col items-center gap-3 py-2">
                 <span
                   aria-hidden="true"
-                  className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-400/25 border-t-emerald-400"
+                  className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-600"
                 />
-                <p className="text-sm font-medium text-emerald-300">
-                  Checking country...
+                <p className="text-sm font-medium text-emerald-700">
+                  جاري التحقق من الدولة...
                 </p>
               </div>
             )}
 
             {state.kind === "iraq" && (
               <div className="flex flex-col items-center gap-2 py-1">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-emerald-200 bg-emerald-100 text-emerald-700">
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="2.2"
+                    strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     className="h-5 w-5"
@@ -145,18 +151,18 @@ export default function HomePage() {
                     <path d="M20 6 9 17l-5-5" />
                   </svg>
                 </div>
-                <h2 className="text-base font-semibold text-emerald-300">
-                  Iraq Detected
+                <h2 className="text-base font-bold text-emerald-800">
+                  العراق — تم التحقق
                 </h2>
-                <p className="text-sm text-slate-300">
-                  Your connection is detected as originating from Iraq.
+                <p className="text-sm text-slate-600">
+                  يظهر أن اتصالك الحالي صادر من العراق.
                 </p>
               </div>
             )}
 
             {state.kind === "outside" && (
               <div className="flex flex-col items-center gap-2 py-1">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-400/30 bg-amber-400/10 text-amber-300">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-amber-700">
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
@@ -172,18 +178,18 @@ export default function HomePage() {
                     <line x1="12" y1="16" x2="12.01" y2="16" />
                   </svg>
                 </div>
-                <h2 className="text-base font-semibold text-amber-200">
-                  Outside Iraq
+                <h2 className="text-base font-bold text-amber-800">
+                  خارج العراق
                 </h2>
-                <p className="text-sm text-slate-300">
-                  Your connection is not detected as originating from Iraq.
+                <p className="text-sm text-slate-600">
+                  لا يظهر أن اتصالك الحالي صادر من العراق.
                 </p>
               </div>
             )}
 
             {state.kind === "unavailable" && (
               <div className="flex flex-col items-center gap-2 py-1">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-600/50 bg-slate-700/30 text-slate-300">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 bg-slate-100 text-slate-600">
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
@@ -199,11 +205,11 @@ export default function HomePage() {
                     <path d="m9 9 6 6" />
                   </svg>
                 </div>
-                <h2 className="text-base font-semibold text-slate-200">
-                  Unable to Verify
+                <h2 className="text-base font-bold text-slate-800">
+                  تعذّر التحقق
                 </h2>
-                <p className="text-sm text-slate-400">
-                  Please try again later.
+                <p className="text-sm text-slate-500">
+                  يرجى المحاولة مرة أخرى لاحقاً.
                 </p>
               </div>
             )}
@@ -214,22 +220,37 @@ export default function HomePage() {
             type="button"
             onClick={handleVerify}
             disabled={isLoading}
-            className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/70 focus:ring-offset-2 focus:ring-offset-[#0b1324] disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/50 focus:ring-offset-2 focus:ring-offset-white disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isLoading ? "Checking country..." : "Verify My Country"}
+            {isLoading ? "جاري التحقق من الدولة..." : "تحقق من دولتي"}
           </button>
+
+          {/* Transparent zero-collection indicators for visitors & security reviewers */}
+          <div className="mt-6 grid grid-cols-2 gap-2 border-t border-slate-100 pt-5 text-center text-[11px] text-slate-500">
+            <div className="rounded-lg bg-slate-50 px-2.5 py-2">
+              لا قاعدة بيانات
+            </div>
+            <div className="rounded-lg bg-slate-50 px-2.5 py-2">
+              لا ملفات تعريف ارتباط
+            </div>
+            <div className="rounded-lg bg-slate-50 px-2.5 py-2">
+              لا تخزين لعنوان IP
+            </div>
+            <div className="rounded-lg bg-slate-50 px-2.5 py-2">
+              بدون تتبع أو إعلانات
+            </div>
+          </div>
         </section>
 
         {/* Privacy Notice */}
         <footer className="mt-6 max-w-md px-2 text-center">
-          <p className="text-xs leading-relaxed text-slate-400">
-            Your country is checked temporarily. We do not intentionally store
-            your IP address, location details, or verification history. Only the
-            country-level result is returned.
+          <p className="text-xs leading-relaxed text-slate-500">
+            يتم التحقق من الدولة بشكل مؤقت فقط. لا نقوم بتخزين عنوان IP أو
+            تفاصيل الموقع أو سجل الزيارات، وتُعاد نتيجة الدولة فقط.
           </p>
-          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-            This check only estimates the country associated with your current
-            network connection and does not verify nationality or citizenship.
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+            هذا الفحص يقدّر الدولة المرتبطة بالاتصال الحالي فقط ولا يُعدّ
+            إثباتاً للجنسية أو المواطنة.
           </p>
         </footer>
       </div>

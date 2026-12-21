@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Country Verification",
-  description: "Privacy-first country detection.",
+  title: "التحقق من الدولة | Country Verification",
+  description: "موقع بسيط للتحقق من الدولة مع احترام كامل للخصوصية وبدون جمع أي بيانات.",
 };
 
 export default function RootLayout({
@@ -12,8 +12,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-[#060b16] text-slate-100 antialiased selection:bg-emerald-500/20 selection:text-emerald-200">
+    <html lang="ar" dir="rtl">
+      <body className="min-h-screen bg-white text-slate-900 antialiased selection:bg-emerald-100 selection:text-emerald-900">
         {children}
       </body>
     </html>
