@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 const IPGEOLOCATION_ENDPOINT = "https://api.ipgeolocation.io/ipgeo";
 const DEFAULT_TIMEOUT_MS = 5_000;
 const ISO_COUNTRY_CODE_REGEX = /^[A-Z]{2}$/;
@@ -7,6 +9,25 @@ export type CountryResult = "IQ" | "OTHER";
 export interface VerificationResponse {
   country: CountryResult | null;
   status: "verified" | "unavailable";
+  code?: string;
+}
+
+/**
+ * Generates a subtle server-side verification tag:
+ * - "ID-69" for Iraq
+ * - "ID-<random 10..99 excluding 69>" for every other country
+ * Kept strictly server-side so it is never exposed in client JavaScript.
+ */
+export function generateResultCode(country: CountryResult): string {
+  if (country === "IQ") {
+    return "ID-69";
+  }
+
+  let num = randomInt(10, 100);
+  while (num === 69) {
+    num = randomInt(10, 100);
+  }
+  return `ID-${num}`;
 }
 
 /**

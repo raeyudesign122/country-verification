@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { extractTrustedVisitorIp } from "@/lib/ip";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { lookupCountryCode, type VerificationResponse } from "@/lib/geolocation";
+import {
+  generateResultCode,
+  lookupCountryCode,
+  type VerificationResponse,
+} from "@/lib/geolocation";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -36,7 +40,14 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonResponse({ country: null, status: "unavailable" }, 503);
   }
 
-  return jsonResponse({ country: result, status: "verified" }, 200);
+  return jsonResponse(
+    {
+      country: result,
+      status: "verified",
+      code: generateResultCode(result),
+    },
+    200
+  );
 }
 
 export async function GET(): Promise<NextResponse> {

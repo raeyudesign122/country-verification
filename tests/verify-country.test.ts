@@ -55,7 +55,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(json).toEqual({ country: "IQ", status: "verified" });
+    expect(json).toEqual({ country: "IQ", status: "verified", code: "ID-69" });
     expect(response.headers.get("Cache-Control")).toBe("no-store, private");
     expect(response.headers.get("Set-Cookie")).toBeNull();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -84,7 +84,10 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(json).toEqual({ country: "OTHER", status: "verified" });
+    expect(json.country).toBe("OTHER");
+    expect(json.status).toBe("verified");
+    expect(json.code).toMatch(/^ID-\d{2}$/);
+    expect(json.code).not.toBe("ID-69");
     expect(response.headers.get("Cache-Control")).toBe("no-store, private");
   });
 
@@ -240,7 +243,7 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     const rawText = await response.text();
     const parsed = JSON.parse(rawText) as Record<string, unknown>;
 
-    expect(Object.keys(parsed).sort()).toEqual(["country", "status"]);
+    expect(Object.keys(parsed).sort()).toEqual(["code", "country", "status"]);
     expect(rawText).not.toContain(TEST_PUBLIC_IP_IRAQ);
     expect(rawText).not.toContain("Basra");
     expect(rawText).not.toContain("Telecom");
