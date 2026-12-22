@@ -1,8 +1,8 @@
 const WARERA_GATEWAY_BASE = "https://gateway.warerastats.io/trpc";
 const WARERA_FALLBACK_BASE = "https://api2.warera.io/trpc";
-const WARERA_TIMEOUT_MS = 6_000;
+const WARERA_TIMEOUT_MS = 3_000;
 const COUNTRIES_CACHE_TTL_MS = 30 * 60 * 1_000; // 30 minutes (static game countries only)
-const MAX_SEARCH_RESULTS = 6;
+const MAX_SEARCH_RESULTS = 5;
 
 export interface WarEraCountry {
   id: string;

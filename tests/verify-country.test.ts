@@ -24,7 +24,7 @@ function mockUpstream(options: {
 }) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
-    if (url.includes("api.ipapi.is")) {
+    if (url.includes("proxycheck.io")) {
       if (options.securityResponse) {
         return typeof options.securityResponse === "function"
           ? options.securityResponse()
@@ -32,11 +32,9 @@ function mockUpstream(options: {
       }
       return new Response(
         JSON.stringify({
-          is_vpn: false,
-          is_proxy: false,
-          is_tor: false,
-          is_datacenter: false,
-          is_abuser: false,
+          status: "ok",
+          [TEST_PUBLIC_IP_IRAQ]: { proxy: "no", type: "Residential", risk: 0 },
+          [TEST_PUBLIC_IP_OTHER]: { proxy: "no", type: "Business", risk: 0 },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
@@ -340,11 +338,12 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
       geoResponse: new Response(JSON.stringify({ country_code2: "IQ" }), { status: 200 }),
       securityResponse: new Response(
         JSON.stringify({
-          is_vpn: false,
-          is_proxy: true,
-          is_tor: false,
-          is_datacenter: true,
-          is_abuser: false,
+          status: "ok",
+          [TEST_PUBLIC_IP_IRAQ]: {
+            proxy: "yes",
+            type: "VPN",
+            risk: 100,
+          },
         }),
         { status: 200 }
       ),

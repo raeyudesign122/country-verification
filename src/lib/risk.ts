@@ -1,13 +1,11 @@
-const IPAPI_ENDPOINT = "https://api.ipapi.is/";
-const SECURITY_TIMEOUT_MS = 5_000;
+const PROXYCHECK_BASE = "https://proxycheck.io/v2/";
+const SECURITY_TIMEOUT_MS = 4_000;
 const RISK_THRESHOLD = 40;
 
 export interface IpSecuritySignals {
-  isVpn: boolean;
-  isProxy: boolean;
-  isTor: boolean;
-  isDatacenter: boolean;
-  isAbuser: boolean;
+  isProxyOrVpn: boolean;
+  isHosting: boolean;
+  highRiskScore: boolean;
 }
 
 export interface ClientHints {
@@ -64,30 +62,34 @@ const NON_IRAQ_REGIONAL_LOCALES = new Set([
 ]);
 
 const CLEAN_SECURITY_SIGNALS: IpSecuritySignals = {
-  isVpn: false,
-  isProxy: false,
-  isTor: false,
-  isDatacenter: false,
-  isAbuser: false,
+  isProxyOrVpn: false,
+  isHosting: false,
+  highRiskScore: false,
 };
 
 /**
- * Queries ipapi.is server-side for proxy, VPN, Tor, datacenter, and abuser flags.
- * Discards all other fields immediately. Fails open if the upstream service is unavailable
- * so legitimate users are never blocked by third-party downtime.
+ * Queries proxycheck.io server-side for live VPN, proxy, Tor, hosting, and risk signals.
+ * Uses optional PROXYCHECK_API_KEY (1,000/day free) or works keyless (100/day).
+ * Discards all other fields immediately and fails open if upstream is unavailable.
  */
 export async function checkIpSecurity(
   visitorIp: string,
   options?: {
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
+    apiKey?: string;
   }
 ): Promise<IpSecuritySignals> {
   const timeoutMs = options?.timeoutMs ?? SECURITY_TIMEOUT_MS;
   const fetchFn = options?.fetchImpl ?? fetch;
+  const apiKey = options?.apiKey ?? process.env.PROXYCHECK_API_KEY?.trim();
 
-  const url = new URL(IPAPI_ENDPOINT);
-  url.searchParams.set("q", visitorIp);
+  const url = new URL(`${PROXYCHECK_BASE}${encodeURIComponent(visitorIp)}`);
+  url.searchParams.set("vpn", "1");
+  url.searchParams.set("risk", "1");
+  if (apiKey) {
+    url.searchParams.set("key", apiKey);
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -109,13 +111,26 @@ export async function checkIpSecurity(
       return CLEAN_SECURITY_SIGNALS;
     }
 
-    const record = data as Record<string, unknown>;
+    const root = data as Record<string, unknown>;
+    const ipEntry = root[visitorIp];
+    if (!ipEntry || typeof ipEntry !== "object" || Array.isArray(ipEntry)) {
+      return CLEAN_SECURITY_SIGNALS;
+    }
+
+    const record = ipEntry as Record<string, unknown>;
+    const proxyFlag = typeof record.proxy === "string" ? record.proxy.toLowerCase() : "no";
+    const typeVal = typeof record.type === "string" ? record.type.toLowerCase() : "";
+    const riskVal = typeof record.risk === "number" && Number.isFinite(record.risk) ? record.risk : 0;
+
     return {
-      isVpn: record.is_vpn === true,
-      isProxy: record.is_proxy === true,
-      isTor: record.is_tor === true,
-      isDatacenter: record.is_datacenter === true,
-      isAbuser: record.is_abuser === true,
+      isProxyOrVpn:
+        proxyFlag === "yes" ||
+        typeVal === "vpn" ||
+        typeVal === "tor" ||
+        typeVal.includes("proxy") ||
+        typeVal.includes("socks"),
+      isHosting: typeVal === "hosting" || typeVal === "compromised server",
+      highRiskScore: riskVal >= 66,
     };
   } catch {
     return CLEAN_SECURITY_SIGNALS;
@@ -171,8 +186,7 @@ export async function parseClientHints(request: Request): Promise<ClientHints> {
 
 /**
  * Computes an ephemeral, silent risk score for a visitor whose IP geolocated to Iraq.
- * Returns true if the visitor shows strong signs of proxy/VPN usage or regional spoofing
- * (e.g. Egypt, Syria, Jordan, Lebanon, North Africa, Turkey).
+ * Returns true if the visitor shows strong signs of proxy/VPN usage or regional spoofing.
  */
 export function isSuspiciousIraqSession(
   security: IpSecuritySignals,
@@ -180,15 +194,15 @@ export function isSuspiciousIraqSession(
 ): boolean {
   let score = 0;
 
-  // 1. Server-side network threat signals
-  if (security.isVpn || security.isProxy || security.isTor) {
+  // 1. Server-side network threat signals (proxycheck.io)
+  if (security.isProxyOrVpn) {
     score += 70;
   }
-  if (security.isDatacenter) {
+  if (security.isHosting) {
     score += 50;
   }
-  if (security.isAbuser) {
-    score += 30;
+  if (security.highRiskScore) {
+    score += 40;
   }
 
   // 2. Timezone consistency (Iraq is strictly Asia/Baghdad, UTC+3 = -180 min all year)

@@ -13,6 +13,32 @@ interface WarEraPlayer {
 
 const CODE_PATTERN = /^[A-Z0-9-]{2,12}$/;
 
+function IraqFlag({ className = "h-8 w-12" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 900 600"
+      role="img"
+      aria-label="علم العراق"
+      className={`${className} overflow-hidden rounded border border-slate-200 shadow-xs`}
+    >
+      <rect width="900" height="200" y="0" fill="#CE1126" />
+      <rect width="900" height="200" y="200" fill="#FFFFFF" />
+      <rect width="900" height="200" y="400" fill="#000000" />
+      <text
+        x="450"
+        y="328"
+        textAnchor="middle"
+        fill="#007A3D"
+        fontSize="118"
+        fontWeight="700"
+        fontFamily="Tahoma, 'Segoe UI', Arial, sans-serif"
+      >
+        الله أكبر
+      </text>
+    </svg>
+  );
+}
+
 function PlayerAvatar({
   username,
   avatarUrl,
@@ -25,10 +51,10 @@ function PlayerAvatar({
   const [imgError, setImgError] = useState(false);
   const sizeClass =
     size === "sm"
-      ? "h-10 w-10 text-sm"
+      ? "h-9 w-9 text-xs"
       : size === "lg"
-        ? "h-24 w-24 text-2xl"
-        : "h-12 w-12 text-base";
+        ? "h-20 w-20 text-xl"
+        : "h-11 w-11 text-sm";
 
   const initial = (username.trim()[0] ?? "?").toUpperCase();
 
@@ -46,6 +72,8 @@ function PlayerAvatar({
     <img
       src={avatarUrl}
       alt={username}
+      loading="eager"
+      decoding="async"
       onError={() => setImgError(true)}
       className={`${sizeClass} shrink-0 rounded-full border border-slate-200 bg-slate-50 object-cover`}
     />
@@ -59,15 +87,16 @@ export default function HomePage() {
   const [showDropdown, setShowDropdown] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<WarEraPlayer | null>(null);
   const [verificationCode, setVerificationCode] = useState<string>("");
+  const [isVerifying, setIsVerifying] = useState(true);
   const [hasSearched, setHasSearched] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Silent server-side verification check on mount
+  // Silent server-side verification check on mount (with 1 automatic retry)
   useEffect(() => {
     const controller = new AbortController();
 
-    async function fetchVerificationTag() {
+    async function fetchVerificationTag(attempt: number): Promise<void> {
       try {
         const tz =
           typeof Intl !== "undefined"
@@ -91,20 +120,34 @@ export default function HomePage() {
           signal: controller.signal,
         });
 
-        if (!response.ok) return;
-        const data: unknown = await response.json();
-        if (data && typeof data === "object" && !Array.isArray(data)) {
-          const code = (data as Record<string, unknown>).code;
-          if (typeof code === "string" && CODE_PATTERN.test(code)) {
-            setVerificationCode(code);
+        if (response.ok) {
+          const data: unknown = await response.json();
+          if (data && typeof data === "object" && !Array.isArray(data)) {
+            const code = (data as Record<string, unknown>).code;
+            if (typeof code === "string" && CODE_PATTERN.test(code)) {
+              setVerificationCode(code);
+              setIsVerifying(false);
+              return;
+            }
           }
         }
-      } catch {
-        // Ignore transient errors
+
+        if (attempt === 0 && !controller.signal.aborted) {
+          setTimeout(() => void fetchVerificationTag(1), 800);
+          return;
+        }
+        setIsVerifying(false);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (attempt === 0 && !controller.signal.aborted) {
+          setTimeout(() => void fetchVerificationTag(1), 800);
+          return;
+        }
+        setIsVerifying(false);
       }
     }
 
-    void fetchVerificationTag();
+    void fetchVerificationTag(0);
     return () => controller.abort();
   }, []);
 
@@ -118,7 +161,6 @@ export default function HomePage() {
       return;
     }
 
-    // If the input already matches the selected player exactly, don't re-open dropdown
     if (selectedPlayer && selectedPlayer.username.toLowerCase() === trimmed.toLowerCase()) {
       return;
     }
@@ -164,7 +206,7 @@ export default function HomePage() {
       } finally {
         setIsSearching(false);
       }
-    }, 260);
+    }, 220);
 
     return () => {
       clearTimeout(timer);
@@ -172,7 +214,7 @@ export default function HomePage() {
     };
   }, [query, selectedPlayer]);
 
-  // Close dropdown when clicking outside
+  // Close dropdown on outside click
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
       if (
@@ -210,19 +252,21 @@ export default function HomePage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-white px-4 py-12">
-      <div className="flex w-full max-w-lg flex-col items-center">
-        {/* Header */}
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-semibold tracking-wide text-slate-700">
-            <span className="h-2 w-2 rounded-full bg-emerald-600" />
-            <span>WarEra</span>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-white px-4 py-6">
+      <div className="flex w-full max-w-md flex-col items-center">
+        {/* Compact Header with Iraq Flag */}
+        <div className="mb-5 flex flex-col items-center text-center">
+          <div className="mb-2.5 flex items-center gap-2.5">
+            <IraqFlag className="h-8 w-12" />
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-xs font-semibold text-slate-700">
+              WarEra
+            </span>
           </div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             التحقق من حساب اللاعب
           </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            ابحث عن اسمك داخل لعبة WarEra لعرض بطاقة التحقق الخاصة بك.
+          <p className="mt-1 text-xs text-slate-500">
+            ابحث عن اسمك في WarEra لعرض بطاقة التحقق.
           </p>
         </div>
 
@@ -237,7 +281,7 @@ export default function HomePage() {
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
-              className="pointer-events-none absolute right-4 h-5 w-5 text-slate-400"
+              className="pointer-events-none absolute right-3.5 h-5 w-5 text-slate-400"
             >
               <circle cx="11" cy="11" r="8" />
               <path d="m21 21-4.3-4.3" />
@@ -257,20 +301,20 @@ export default function HomePage() {
               placeholder="ابحث عن اسم اللاعب في WarEra..."
               aria-label="ابحث عن اسم اللاعب في WarEra"
               autoComplete="off"
-              className="w-full rounded-2xl border border-slate-300 bg-white py-4 pr-12 pl-12 text-base text-slate-900 shadow-[0_8px_30px_-14px_rgba(15,23,42,0.12)] transition placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-4 focus:ring-emerald-600/10"
+              className="w-full rounded-xl border border-slate-300 bg-white py-3.5 pr-11 pl-11 text-base text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-3 focus:ring-emerald-600/10"
             />
 
             {isSearching ? (
               <span
                 aria-hidden="true"
-                className="absolute left-4 h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-600"
+                className="absolute left-3.5 h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-600"
               />
             ) : query.length > 0 ? (
               <button
                 type="button"
                 onClick={handleClear}
                 aria-label="مسح البحث"
-                className="absolute left-3.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="absolute left-3 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
               >
                 ×
               </button>
@@ -279,10 +323,10 @@ export default function HomePage() {
 
           {/* Recommended Players Dropdown */}
           {showDropdown && !selectedPlayer && query.trim().length >= 2 && (
-            <div className="absolute right-0 left-0 z-20 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-15px_rgba(15,23,42,0.18)]">
+            <div className="absolute right-0 left-0 z-20 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
               {suggestions.length > 0 ? (
                 <div>
-                  <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold text-slate-500">
+                  <div className="border-b border-slate-100 bg-slate-50/70 px-3.5 py-1.5 text-[11px] font-semibold text-slate-500">
                     اللاعبون المقترحون
                   </div>
                   <ul role="listbox" className="divide-y divide-slate-100">
@@ -291,10 +335,11 @@ export default function HomePage() {
                         <button
                           type="button"
                           onClick={() => handleSelectPlayer(player)}
-                          className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-right transition hover:bg-emerald-50/60"
+                          className="flex w-full cursor-pointer items-center justify-between gap-2.5 px-3.5 py-2.5 text-right transition hover:bg-emerald-50/60"
                         >
-                          <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex min-w-0 items-center gap-2.5">
                             <PlayerAvatar
+                              key={player.avatarUrl ?? player.id}
                               username={player.username}
                               avatarUrl={player.avatarUrl}
                               size="sm"
@@ -315,7 +360,7 @@ export default function HomePage() {
                           {player.countryCode && (
                             <span
                               dir="ltr"
-                              className="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-600"
+                              className="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600"
                             >
                               {player.countryCode}
                             </span>
@@ -326,7 +371,7 @@ export default function HomePage() {
                   </ul>
                 </div>
               ) : hasSearched && !isSearching ? (
-                <div className="px-4 py-5 text-center text-sm text-slate-500">
+                <div className="px-4 py-4 text-center text-xs text-slate-500">
                   لم يتم العثور على لاعب بهذا الاسم.
                 </div>
               ) : null}
@@ -334,14 +379,15 @@ export default function HomePage() {
           )}
         </div>
 
-        {/* Selected Player Verification Card */}
+        {/* Compact Selected Player Verification Card */}
         {selectedPlayer && (
           <section
             aria-label="بطاقة اللاعب"
-            className="mt-7 w-full rounded-2xl border border-slate-200 bg-white p-7 shadow-[0_14px_44px_-18px_rgba(15,23,42,0.14)] sm:p-8"
+            className="mt-5 w-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
           >
             <div className="flex flex-col items-center text-center">
               <PlayerAvatar
+                key={selectedPlayer.avatarUrl ?? selectedPlayer.id}
                 username={selectedPlayer.username}
                 avatarUrl={selectedPlayer.avatarUrl}
                 size="lg"
@@ -349,14 +395,14 @@ export default function HomePage() {
 
               <h2
                 dir="ltr"
-                className="mt-4 text-2xl font-bold tracking-tight text-slate-900"
+                className="mt-3 text-xl font-bold tracking-tight text-slate-900"
               >
                 {selectedPlayer.username}
               </h2>
 
               {/* Verified Player Pill + Subtle Server ID Tag */}
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-800">
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
@@ -372,23 +418,28 @@ export default function HomePage() {
                   <span>لاعب في WarEra</span>
                 </span>
 
-                {verificationCode && (
+                {verificationCode ? (
                   <span
                     dir="ltr"
-                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs font-medium text-slate-600"
+                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-medium text-slate-600"
                   >
                     {verificationCode}
                   </span>
-                )}
+                ) : isVerifying ? (
+                  <span
+                    aria-hidden="true"
+                    className="h-5 w-12 animate-pulse rounded-full bg-slate-100"
+                  />
+                ) : null}
               </div>
 
               {/* Player Game Info */}
-              <div className="mt-6 grid w-full grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
+              <div className="mt-4 grid w-full grid-cols-2 gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
                 <div className="flex flex-col items-center">
                   <span className="text-[11px] font-medium text-slate-400">
                     الدولة في اللعبة
                   </span>
-                  <span className="mt-1 text-sm font-bold text-slate-800">
+                  <span className="mt-0.5 text-sm font-bold text-slate-800">
                     {selectedPlayer.countryName}
                   </span>
                 </div>
@@ -397,7 +448,7 @@ export default function HomePage() {
                   <span className="text-[11px] font-medium text-slate-400">
                     المستوى
                   </span>
-                  <span dir="ltr" className="mt-1 text-sm font-bold text-slate-800">
+                  <span dir="ltr" className="mt-0.5 text-sm font-bold text-slate-800">
                     {selectedPlayer.level !== null ? `Level ${selectedPlayer.level}` : "—"}
                   </span>
                 </div>
