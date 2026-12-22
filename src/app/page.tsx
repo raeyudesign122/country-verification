@@ -13,13 +13,13 @@ interface WarEraPlayer {
 
 const CODE_PATTERN = /^\d{11}$/;
 
-function IraqFlag({ className = "h-8 w-12" }: { className?: string }) {
+function IraqFlag({ className = "h-14 w-21" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 900 600"
       role="img"
       aria-label="علم العراق"
-      className={`${className} overflow-hidden rounded border border-slate-200 shadow-xs`}
+      className={`${className} overflow-hidden rounded-lg border border-slate-200 shadow-sm`}
     >
       <rect width="900" height="200" y="0" fill="#CE1126" />
       <rect width="900" height="200" y="200" fill="#FFFFFF" />
@@ -36,6 +36,40 @@ function IraqFlag({ className = "h-8 w-12" }: { className?: string }) {
         الله أكبر
       </text>
     </svg>
+  );
+}
+
+function CountryFlag({
+  countryCode,
+  countryName,
+}: {
+  countryCode: string | null;
+  countryName: string;
+}) {
+  const [imgError, setImgError] = useState(false);
+  const code = countryCode?.trim().toUpperCase() ?? "";
+
+  if (code === "IQ") {
+    return <IraqFlag className="animate-flag-pop h-14 w-21" />;
+  }
+
+  if (/^[A-Z]{2}$/.test(code) && !imgError) {
+    return (
+      <img
+        src={`https://flagcdn.com/w160/${code.toLowerCase()}.png`}
+        alt={countryName}
+        loading="eager"
+        decoding="async"
+        onError={() => setImgError(true)}
+        className="animate-flag-pop h-14 w-21 rounded-lg border border-slate-200 object-cover shadow-sm"
+      />
+    );
+  }
+
+  return (
+    <div className="animate-flag-pop flex h-14 w-21 items-center justify-center rounded-lg border border-slate-200 bg-white font-mono text-sm font-bold text-slate-600 shadow-xs">
+      {code || "—"}
+    </div>
   );
 }
 
@@ -254,14 +288,12 @@ export default function HomePage() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-white px-4 py-6">
       <div className="flex w-full max-w-md flex-col items-center">
-        {/* Compact Header with Iraq Flag */}
+        {/* Clean Compact Header */}
         <div className="mb-5 flex flex-col items-center text-center">
-          <div className="mb-2.5 flex items-center gap-2.5">
-            <IraqFlag className="h-8 w-12" />
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-xs font-semibold text-slate-700">
-              WarEra
-            </span>
-          </div>
+          <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-xs font-semibold text-slate-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+            <span>WarEra</span>
+          </span>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             التحقق من حساب اللاعب
           </h1>
@@ -379,11 +411,12 @@ export default function HomePage() {
           )}
         </div>
 
-        {/* Compact Selected Player Verification Card */}
+        {/* Selected Player Verification Card with Animated Large Country Flag */}
         {selectedPlayer && (
           <section
+            key={selectedPlayer.id}
             aria-label="بطاقة اللاعب"
-            className="mt-5 w-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            className="animate-card-reveal mt-5 w-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
           >
             <div className="flex flex-col items-center text-center">
               <PlayerAvatar
@@ -400,7 +433,7 @@ export default function HomePage() {
                 {selectedPlayer.username}
               </h2>
 
-              {/* Verified Player Pill + Subtle Server ID Tag */}
+              {/* Verified Player Pill + Subtle 11-Digit Verification UID */}
               <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-800">
                   <svg
@@ -428,29 +461,37 @@ export default function HomePage() {
                 ) : isVerifying ? (
                   <span
                     aria-hidden="true"
-                    className="h-5 w-12 animate-pulse rounded-full bg-slate-100"
+                    className="h-5 w-20 animate-pulse rounded-full bg-slate-100"
                   />
                 ) : null}
               </div>
 
-              {/* Player Game Info */}
-              <div className="mt-4 grid w-full grid-cols-2 gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
-                <div className="flex flex-col items-center">
-                  <span className="text-[11px] font-medium text-slate-400">
-                    الدولة في اللعبة
-                  </span>
-                  <span className="mt-0.5 text-sm font-bold text-slate-800">
-                    {selectedPlayer.countryName}
-                  </span>
-                </div>
+              {/* Player Country Flag + Game Info */}
+              <div className="mt-4 flex w-full flex-col items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
+                <CountryFlag
+                  key={selectedPlayer.countryCode ?? selectedPlayer.countryName}
+                  countryCode={selectedPlayer.countryCode}
+                  countryName={selectedPlayer.countryName}
+                />
 
-                <div className="flex flex-col items-center border-r border-slate-200">
-                  <span className="text-[11px] font-medium text-slate-400">
-                    المستوى
-                  </span>
-                  <span dir="ltr" className="mt-0.5 text-sm font-bold text-slate-800">
-                    {selectedPlayer.level !== null ? `Level ${selectedPlayer.level}` : "—"}
-                  </span>
+                <div className="grid w-full grid-cols-2 gap-2 border-t border-slate-200/70 pt-3">
+                  <div className="flex flex-col items-center">
+                    <span className="text-[11px] font-medium text-slate-400">
+                      الدولة في اللعبة
+                    </span>
+                    <span className="mt-0.5 text-sm font-bold text-slate-800">
+                      {selectedPlayer.countryName}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col items-center border-r border-slate-200">
+                    <span className="text-[11px] font-medium text-slate-400">
+                      المستوى
+                    </span>
+                    <span dir="ltr" className="mt-0.5 text-sm font-bold text-slate-800">
+                      {selectedPlayer.level !== null ? `Level ${selectedPlayer.level}` : "—"}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
