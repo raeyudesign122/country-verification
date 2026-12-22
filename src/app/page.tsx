@@ -474,6 +474,28 @@ export default function HomePage() {
                   countryName={selectedPlayer.countryName}
                 />
 
+                <div className="flex items-center justify-center gap-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-4 w-4"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  </span>
+                  <p className="text-lg font-extrabold tracking-tight text-emerald-800">
+                    {selectedPlayer.countryCode === "IQ"
+                      ? "أنت لاعب في العراق"
+                      : `أنت لاعب في ${selectedPlayer.countryName}`}
+                  </p>
+                </div>
+
                 <div className="grid w-full grid-cols-2 gap-2 border-t border-slate-200/70 pt-3">
                   <div className="flex flex-col items-center">
                     <span className="text-[11px] font-medium text-slate-400">
