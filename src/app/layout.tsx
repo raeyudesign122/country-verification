@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "التحقق من الدولة | Country Verification",
-  description: "موقع بسيط للتحقق من الدولة مع احترام كامل للخصوصية وبدون جمع أي بيانات.",
+  title: "WarEra | التحقق من اللاعب",
+  description: "التحقق من حساب اللاعب في لعبة WarEra.",
 };
 
 export default function RootLayout({
