@@ -562,15 +562,27 @@ export default function HomePage() {
                 />
 
                 {/* Cinematic Official Stamp + Sequential Arabic Text Box */}
-                <div className="flex w-full items-center justify-center gap-3 rounded-xl border border-emerald-200/80 bg-gradient-to-l from-emerald-50/90 via-white to-emerald-50/60 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
-                  <span className="animate-stamp-slam inline-flex shrink-0 items-center justify-center rounded-lg border-2 border-emerald-700 bg-emerald-700/10 px-3 py-1 text-sm font-black tracking-wide text-emerald-800 shadow-[0_0_0_2px_rgba(255,255,255,0.85),0_0_0_3.5px_rgba(4,120,87,0.35)]">
-                    مقبول
-                  </span>
-                  <SequentialArabicText
-                    key={`${selectedPlayer.id}-${citizenPhrase}`}
-                    text={citizenPhrase}
-                  />
-                </div>
+                {selectedPlayer.countryCode === "IQ" ? (
+                  <div className="flex w-full items-center justify-center gap-3 rounded-xl border border-emerald-200/80 bg-gradient-to-l from-emerald-50/90 via-white to-emerald-50/60 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+                    <span className="animate-stamp-slam inline-flex shrink-0 items-center justify-center rounded-lg border-2 border-emerald-700 bg-emerald-700/10 px-3 py-1 text-sm font-black tracking-wide text-emerald-800 shadow-[0_0_0_2px_rgba(255,255,255,0.85),0_0_0_3.5px_rgba(4,120,87,0.35)]">
+                      مقبول
+                    </span>
+                    <SequentialArabicText
+                      key={`${selectedPlayer.id}-${citizenPhrase}`}
+                      text={citizenPhrase}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex w-full items-center justify-center gap-3 rounded-xl border border-amber-200/90 bg-gradient-to-l from-amber-50/90 via-white to-amber-50/60 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+                    <span className="animate-stamp-slam inline-flex shrink-0 items-center justify-center rounded-lg border-2 border-amber-600 bg-amber-500/10 px-3 py-1 text-sm font-black tracking-wide text-amber-800 shadow-[0_0_0_2px_rgba(255,255,255,0.85),0_0_0_3.5px_rgba(217,119,6,0.35)]">
+                      يجب التأكد
+                    </span>
+                    <SequentialArabicText
+                      key={`${selectedPlayer.id}-${citizenPhrase}`}
+                      text={citizenPhrase}
+                    />
+                  </div>
+                )}
 
                 <div className="grid w-full grid-cols-2 gap-2 border-t border-slate-200/70 pt-3">
                   <div className="flex flex-col items-center">
