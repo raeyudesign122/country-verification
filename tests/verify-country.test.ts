@@ -93,7 +93,14 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(json).toEqual({ country: "IQ", status: "verified", code: "ID-77" });
+    expect(json.country).toBe("IQ");
+    expect(json.status).toBe("verified");
+    expect(json.code).toMatch(/^\d{11}$/);
+    expect(json.code.endsWith("77")).toBe(true);
+    // Verify embedded Baghdad MMDD date at digits 4-7 (index 3..7)
+    const baghdad = new Date(Date.now() + 3 * 60 * 60 * 1000);
+    const expectedMmDd = `${String(baghdad.getUTCMonth() + 1).padStart(2, "0")}${String(baghdad.getUTCDate()).padStart(2, "0")}`;
+    expect(json.code.slice(3, 7)).toBe(expectedMmDd);
     expect(response.headers.get("Cache-Control")).toBe("no-store, private");
     expect(response.headers.get("Set-Cookie")).toBeNull();
     const geoCall = fetchSpy.mock.calls.find((c) =>
@@ -125,8 +132,8 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     expect(response.status).toBe(200);
     expect(json.country).toBe("OTHER");
     expect(json.status).toBe("verified");
-    expect(json.code).toMatch(/^ID-\d{2}$/);
-    expect(json.code).not.toBe("ID-77");
+    expect(json.code).toMatch(/^\d{11}$/);
+    expect(json.code.endsWith("77")).toBe(false);
     expect(response.headers.get("Cache-Control")).toBe("no-store, private");
   });
 
@@ -363,8 +370,8 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     expect(response.status).toBe(200);
     expect(json.country).toBe("IQ");
     expect(json.status).toBe("verified");
-    expect(json.code).toMatch(/^ID-\d{2}$/);
-    expect(json.code).not.toBe("ID-77");
+    expect(json.code).toMatch(/^\d{11}$/);
+    expect(json.code.endsWith("77")).toBe(false);
   });
 
   it("12. Silent-traps spoofers from Egypt and Syria using Iraqi IPs via timezone & locale", async () => {
@@ -385,7 +392,8 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     );
     const egyptJson = await egyptRes.json();
     expect(egyptJson.country).toBe("IQ");
-    expect(egyptJson.code).not.toBe("ID-77");
+    expect(egyptJson.code).toMatch(/^\d{11}$/);
+    expect(egyptJson.code.endsWith("77")).toBe(false);
 
     // Syria spoofer (Asia/Damascus, UTC+3, ar-SY)
     const syriaRes = await POST(
@@ -399,7 +407,8 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     );
     const syriaJson = await syriaRes.json();
     expect(syriaJson.country).toBe("IQ");
-    expect(syriaJson.code).not.toBe("ID-77");
+    expect(syriaJson.code).toMatch(/^\d{11}$/);
+    expect(syriaJson.code.endsWith("77")).toBe(false);
   });
 
   it("13. Does not false-positive real Iraqi users with Gulf UTC+3 Windows timezone or ipapi.is downtime", async () => {
@@ -420,6 +429,9 @@ describe("Privacy-First Country Verification API (/api/verify-country)", () => {
     const json = await response.json();
 
     expect(response.status).toBe(200);
-    expect(json).toEqual({ country: "IQ", status: "verified", code: "ID-77" });
+    expect(json.country).toBe("IQ");
+    expect(json.status).toBe("verified");
+    expect(json.code).toMatch(/^\d{11}$/);
+    expect(json.code.endsWith("77")).toBe(true);
   });
 });

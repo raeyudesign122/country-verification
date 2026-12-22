@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 const IPGEOLOCATION_ENDPOINT = "https://api.ipgeolocation.io/ipgeo";
 const DEFAULT_TIMEOUT_MS = 8_000;
 const ISO_COUNTRY_CODE_REGEX = /^[A-Z]{2}$/;
-const SAFE_CODE_REGEX = /^[A-Z0-9-]{2,12}$/;
+const TWO_DIGIT_SUFFIX_REGEX = /(\d{2})$/;
 
 export type CountryResult = "IQ" | "OTHER";
 
@@ -14,33 +14,52 @@ export interface VerificationResponse {
 }
 
 /**
- * Generates a subtle server-side verification tag using the server-only
- * VERIFIED_IRAQ_CODE environment variable (never hardcoded in source or client JS).
- * - Clean verified Iraq sessions receive the configured VERIFIED_IRAQ_CODE.
- * - Outside Iraq or flagged sessions receive a random 2-digit ID guaranteed not to match it.
+ * Returns current Baghdad (UTC+3) month and day as a 4-digit MMDD string.
+ */
+function getBaghdadMmDd(now: Date = new Date()): string {
+  // Baghdad is permanently UTC+3 (no daylight saving time)
+  const baghdadMs = now.getTime() + 3 * 60 * 60 * 1000;
+  const baghdad = new Date(baghdadMs);
+  const mm = String(baghdad.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(baghdad.getUTCDate()).padStart(2, "0");
+  return `${mm}${dd}`;
+}
+
+/**
+ * Generates a natural-looking 11-digit server-side verification UID:
+ *   [3 random digits][MMDD in Baghdad time][2 random digits][2-digit suffix]
+ * - Clean verified Iraq sessions end with the 2-digit suffix from VERIFIED_IRAQ_CODE.
+ * - Outside Iraq or flagged sessions end with a random 2-digit suffix guaranteed not to match it.
+ * Kept strictly server-side so neither the secret suffix nor the format is exposed in client JS.
  */
 export function generateResultCode(
   country: CountryResult,
   isClean = true,
-  configuredCode?: string
+  configuredCode?: string,
+  now?: Date
 ): string {
   const rawSecret = (
     configuredCode ??
     process.env.VERIFIED_IRAQ_CODE ??
     ""
   ).trim();
-  const validSecret = SAFE_CODE_REGEX.test(rawSecret) ? rawSecret : null;
+  const suffixMatch = rawSecret.match(TWO_DIGIT_SUFFIX_REGEX);
+  const secretSuffix = suffixMatch ? suffixMatch[1] : null;
 
-  if (country === "IQ" && isClean && validSecret) {
-    return validSecret;
+  const prefix = String(randomInt(100, 1000)); // 3 digits (100-999)
+  const mmdd = getBaghdadMmDd(now); // 4 digits (MMDD)
+  const mid = String(randomInt(10, 100)); // 2 digits (10-99)
+
+  let suffix: string;
+  if (country === "IQ" && isClean && secretSuffix) {
+    suffix = secretSuffix;
+  } else {
+    do {
+      suffix = String(randomInt(0, 100)).padStart(2, "0");
+    } while (secretSuffix !== null && suffix === secretSuffix);
   }
 
-  let candidate: string;
-  do {
-    candidate = `ID-${randomInt(10, 100)}`;
-  } while (validSecret !== null && candidate === validSecret);
-
-  return candidate;
+  return `${prefix}${mmdd}${mid}${suffix}`;
 }
 
 /**

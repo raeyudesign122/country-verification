@@ -11,7 +11,7 @@ interface WarEraPlayer {
   level: number | null;
 }
 
-const CODE_PATTERN = /^[A-Z0-9-]{2,12}$/;
+const CODE_PATTERN = /^\d{11}$/;
 
 function IraqFlag({ className = "h-8 w-12" }: { className?: string }) {
   return (
