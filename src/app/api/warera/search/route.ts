@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { extractTrustedVisitorIp } from "@/lib/ip";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { searchWarEraPlayers } from "@/lib/warera";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +12,16 @@ const NO_STORE_HEADERS = {
 } as const;
 
 export async function GET(request: Request): Promise<NextResponse> {
+  const visitorIp = extractTrustedVisitorIp(request.headers);
+  const rateKey = visitorIp ? `search:${visitorIp}` : "search:fallback";
+  const rateLimit = checkRateLimit(rateKey, { maxRequests: 30, windowMs: 60_000 });
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { players: [] },
+      { status: 429, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get("q") ?? "").trim();
 

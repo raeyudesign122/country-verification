@@ -126,19 +126,25 @@ function SequentialArabicText({ text }: { text: string }) {
   useEffect(() => {
     setCount(0);
     let i = 0;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
     const startTimer = setTimeout(() => {
-      const interval = setInterval(() => {
+      intervalId = setInterval(() => {
         i += 1;
         setCount(i);
-        if (i >= chars.length) {
-          clearInterval(interval);
+        if (i >= chars.length && intervalId !== null) {
+          clearInterval(intervalId);
+          intervalId = null;
         }
       }, 55);
-
-      return () => clearInterval(interval);
     }, 320);
 
-    return () => clearTimeout(startTimer);
+    return () => {
+      clearTimeout(startTimer);
+      if (intervalId !== null) {
+        clearInterval(intervalId);
+      }
+    };
   }, [text, chars.length]);
 
   const displayed = chars.slice(0, count).join("");
