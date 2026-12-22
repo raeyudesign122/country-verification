@@ -12,6 +12,7 @@ interface WarEraPlayer {
 }
 
 const CODE_PATTERN = /^\d{11}$/;
+const REVEAL_DELAY_MS = 2_000;
 
 function IraqFlag({ className = "h-14 w-21" }: { className?: string }) {
   return (
@@ -114,17 +115,61 @@ function PlayerAvatar({
   );
 }
 
+/**
+ * Reveals Arabic text sequentially character-by-character while keeping
+ * full connected Arabic ligature shaping intact via string slicing.
+ */
+function SequentialArabicText({ text }: { text: string }) {
+  const chars = Array.from(text);
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    setCount(0);
+    let i = 0;
+    const startTimer = setTimeout(() => {
+      const interval = setInterval(() => {
+        i += 1;
+        setCount(i);
+        if (i >= chars.length) {
+          clearInterval(interval);
+        }
+      }, 55);
+
+      return () => clearInterval(interval);
+    }, 320);
+
+    return () => clearTimeout(startTimer);
+  }, [text, chars.length]);
+
+  const displayed = chars.slice(0, count).join("");
+  const done = count >= chars.length;
+
+  return (
+    <span className="inline-flex items-center text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
+      <span>{displayed}</span>
+      {!done && (
+        <span
+          aria-hidden="true"
+          className="mr-0.5 inline-block h-4 w-0.5 animate-pulse bg-emerald-600"
+        />
+      )}
+    </span>
+  );
+}
+
 export default function HomePage() {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<WarEraPlayer[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<WarEraPlayer | null>(null);
+  const [isRevealingCard, setIsRevealingCard] = useState(false);
   const [verificationCode, setVerificationCode] = useState<string>("");
   const [isVerifying, setIsVerifying] = useState(true);
   const [hasSearched, setHasSearched] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Silent server-side verification check on mount (with 1 automatic retry)
   useEffect(() => {
@@ -183,6 +228,13 @@ export default function HomePage() {
 
     void fetchVerificationTag(0);
     return () => controller.abort();
+  }, []);
+
+  // Cleanup reveal timer on unmount
+  useEffect(() => {
+    return () => {
+      if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+    };
   }, []);
 
   // Debounced live player recommendation search
@@ -263,14 +315,22 @@ export default function HomePage() {
   }, []);
 
   function handleSelectPlayer(player: WarEraPlayer) {
-    setSelectedPlayer(player);
+    if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
     setQuery(player.username);
     setShowDropdown(false);
+    setSelectedPlayer(player);
+    setIsRevealingCard(true);
+
+    revealTimerRef.current = setTimeout(() => {
+      setIsRevealingCard(false);
+    }, REVEAL_DELAY_MS);
   }
 
   function handleClear() {
+    if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
     setQuery("");
     setSelectedPlayer(null);
+    setIsRevealingCard(false);
     setSuggestions([]);
     setHasSearched(false);
     setShowDropdown(false);
@@ -284,6 +344,13 @@ export default function HomePage() {
       setShowDropdown(false);
     }
   }
+
+  const citizenPhrase =
+    selectedPlayer?.countryCode === "IQ"
+      ? "أنت مواطن عراقي"
+      : selectedPlayer
+        ? `أنت مواطن في ${selectedPlayer.countryName}`
+        : "";
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-white px-4 py-6">
@@ -324,7 +391,11 @@ export default function HomePage() {
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                if (selectedPlayer) setSelectedPlayer(null);
+                if (selectedPlayer) {
+                  if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+                  setSelectedPlayer(null);
+                  setIsRevealingCard(false);
+                }
               }}
               onFocus={() => {
                 if (suggestions.length > 0) setShowDropdown(true);
@@ -411,8 +482,24 @@ export default function HomePage() {
           )}
         </div>
 
-        {/* Selected Player Verification Card with Animated Large Country Flag */}
-        {selectedPlayer && (
+        {/* 2-Second Verification Spinner */}
+        {selectedPlayer && isRevealingCard && (
+          <section
+            aria-label="جاري التحقق"
+            className="animate-card-reveal mt-5 flex w-full flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-10 shadow-sm"
+          >
+            <span
+              aria-hidden="true"
+              className="h-7 w-7 animate-spin rounded-full border-2 border-emerald-100 border-t-emerald-600"
+            />
+            <p className="text-xs font-medium text-slate-500">
+              جاري تحميل بطاقة اللاعب...
+            </p>
+          </section>
+        )}
+
+        {/* Selected Player Verification Card with Cinematic Stamp + Sequential Text */}
+        {selectedPlayer && !isRevealingCard && (
           <section
             key={selectedPlayer.id}
             aria-label="بطاقة اللاعب"
@@ -466,34 +553,23 @@ export default function HomePage() {
                 ) : null}
               </div>
 
-              {/* Player Country Flag + Game Info */}
-              <div className="mt-4 flex w-full flex-col items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
+              {/* Player Country Flag + Cinematic Stamp Box + Game Info */}
+              <div className="mt-4 flex w-full flex-col items-center gap-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
                 <CountryFlag
                   key={selectedPlayer.countryCode ?? selectedPlayer.countryName}
                   countryCode={selectedPlayer.countryCode}
                   countryName={selectedPlayer.countryName}
                 />
 
-                <div className="flex items-center justify-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="3.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-4 w-4"
-                      aria-hidden="true"
-                    >
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
+                {/* Cinematic Official Stamp + Sequential Arabic Text Box */}
+                <div className="flex w-full items-center justify-center gap-3 rounded-xl border border-emerald-200/80 bg-gradient-to-l from-emerald-50/90 via-white to-emerald-50/60 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+                  <span className="animate-stamp-slam inline-flex shrink-0 items-center justify-center rounded-lg border-2 border-emerald-700 bg-emerald-700/10 px-3 py-1 text-sm font-black tracking-wide text-emerald-800 shadow-[0_0_0_2px_rgba(255,255,255,0.85),0_0_0_3.5px_rgba(4,120,87,0.35)]">
+                    مقبول
                   </span>
-                  <p className="text-lg font-extrabold tracking-tight text-emerald-800">
-                    {selectedPlayer.countryCode === "IQ"
-                      ? "أنت لاعب في العراق"
-                      : `أنت لاعب في ${selectedPlayer.countryName}`}
-                  </p>
+                  <SequentialArabicText
+                    key={`${selectedPlayer.id}-${citizenPhrase}`}
+                    text={citizenPhrase}
+                  />
                 </div>
 
                 <div className="grid w-full grid-cols-2 gap-2 border-t border-slate-200/70 pt-3">
